@@ -31,6 +31,14 @@ MBEDTLS_URL ?= "https://github.com/ARMmbed/mbedtls/archive"
 MBEDTLS_VERSION = $(patsubst "%",%,$(strip $(CONFIG_MBEDTLS_VERSION)))
 MBEDTLS_ZIP = v$(MBEDTLS_VERSION).zip
 
+# The archive is checked before it is unpacked: its SHA-256 for the version
+# the Kconfig names by default; another version needs its own, given as
+# MBEDTLS_SHA256
+
+ifeq ($(MBEDTLS_VERSION),3.6.2)
+MBEDTLS_SHA256 ?= d9068ed2c676f3011c968ec312f528958fe7302e51e825917ce6ad0771bdc289
+endif
+
 MBEDTLS_UNPACKNAME = mbedtls
 UNPACK ?= unzip -q -o
 
@@ -77,7 +85,15 @@ $(MBEDTLS_FRAMEWORK_ZIP):
 	$(Q) curl -O -L $(MBEDTLS_FRAMEWORK_URL)/$(MBEDTLS_FRAMEWORK_ZIP)
 
 $(MBEDTLS_UNPACKNAME): $(MBEDTLS_ZIP)
+	$(Q) if [ -z "$(MBEDTLS_SHA256)" ]; then \
+	       echo "Mbed TLS $(MBEDTLS_VERSION): no SHA-256 to check it" \
+	            "against: give MBEDTLS_SHA256" >&2; \
+	       exit 1; \
+	     fi
+	$(Q) $(APPDIR)/tools/check-hash.sh sha256 $(MBEDTLS_SHA256) $(MBEDTLS_ZIP)
 	@echo "Unpacking: $(MBEDTLS_ZIP) -> $(MBEDTLS_UNPACKNAME)"
+	$(call DELDIR, mbedtls-$(MBEDTLS_VERSION))
+	$(call DELDIR, $(MBEDTLS_UNPACKNAME))
 	$(Q) $(UNPACK) $(MBEDTLS_ZIP)
 	$(Q) mv	mbedtls-$(MBEDTLS_VERSION) $(MBEDTLS_UNPACKNAME)
 	$(Q) patch -p1 -d $(MBEDTLS_UNPACKNAME) < 0001-mbedtls-entropy_poll-use-getrandom-to-get-the-system.patch

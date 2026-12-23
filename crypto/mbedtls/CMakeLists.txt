@@ -30,11 +30,27 @@ if(CONFIG_CRYPTO_MBEDTLS)
 
   if(NOT EXISTS ${MBEDTLS_DIR})
     set(MBEDTLS_URL https://github.com/ARMmbed/mbedtls/archive)
+
+    # The tag's archive is checked: its SHA-256 for the version the Kconfig
+    # names by default; another version needs its own, given as MBEDTLS_SHA256
+
+    if(NOT MBEDTLS_SHA256 AND CONFIG_MBEDTLS_VERSION STREQUAL "3.6.2")
+      set(MBEDTLS_SHA256
+          d9068ed2c676f3011c968ec312f528958fe7302e51e825917ce6ad0771bdc289)
+    endif()
+    if(NOT MBEDTLS_SHA256)
+      message(
+        FATAL_ERROR
+          "Mbed TLS ${CONFIG_MBEDTLS_VERSION}: no SHA-256 to check it against: give MBEDTLS_SHA256"
+      )
+    endif()
+
     FetchContent_Declare(
       mbedtls_fetch
-      URL ${MBEDTLS_URL}/v${CONFIG_MBEDTLS_VERSION}.zip SOURCE_DIR
-          ${CMAKE_CURRENT_LIST_DIR}/mbedtls BINARY_DIR
-          ${NUTTX_BINARY_DIR}/apps/crypto/mbedtls/mbedtls
+      URL ${MBEDTLS_URL}/v${CONFIG_MBEDTLS_VERSION}.zip
+      URL_HASH SHA256=${MBEDTLS_SHA256}
+      SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/mbedtls BINARY_DIR
+      ${NUTTX_BINARY_DIR}/apps/crypto/mbedtls/mbedtls
       PATCH_COMMAND
         patch -p1 -d ${MBEDTLS_DIR} <
         ${CMAKE_CURRENT_LIST_DIR}/0001-mbedtls-entropy_poll-use-getrandom-to-get-the-system.patch
